@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Система керування генератором з АВР</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap');
+
+:root{
+    --bg:#eaf2ff;
+    --dark:#1f2f46;
+    --border:#cbd5e1;
+    --on:#22c55e;
+    --accent:#3b82f6;
+    --warn:#f59e0b;
+    --danger:#ef4444;
+}
+
+*{box-sizing:border-box;}
+body{margin:0;font-family:'Inter',sans-serif;background:var(--bg);}
+
+/* ── HERO ── */
+.hero{
+    height:25vh;min-height:120px;max-height:200px;
+    background:var(--dark);display:flex;flex-direction:column;
+    justify-content:center;align-items:center;gap:12px;padding:0 20px;
+}
+.hero h1{
+    margin:0;font-family:'Rajdhani',sans-serif;
+    font-size:clamp(1.4rem,4vw,2.2rem);color:white;letter-spacing:2px;font-weight:700;
+}
+.hero-btn{
+    padding:8px 22px;font-size:14px;font-weight:600;
+    border:2px solid rgba(255,255,255,0.5);border-radius:8px;
+    background:transparent;color:white;cursor:pointer;transition:all .2s;font-family:'Inter',sans-serif;
+}
+.hero-btn:hover{background:rgba(255,255,255,0.15);}
+
+/* ── PANEL ── */
+.panel{
+    max-width:1060px;margin:20px auto;background:white;
+    padding:18px 24px;border-radius:12px;display:flex;
+    align-items:center;gap:16px;flex-wrap:wrap;
+    box-shadow:0 2px 12px rgba(0,0,0,.07);
+}
+.gen-btn{
+    padding:12px 22px;border:none;border-radius:8px;background:var(--dark);
+    color:white;cursor:pointer;font-family:'Rajdhani',sans-serif;
+    font-size:16px;font-weight:600;letter-spacing:1px;transition:background .2s;
+}
+.gen-btn:hover:not(:disabled){background:#2d4463;}
+.gen-btn:disabled{background:#94a3b8;cursor:not-allowed;}
+
+.auto-btn{
+    padding:10px 18px;border:2px solid var(--dark);border-radius:8px;background:transparent;
+    color:var(--dark);cursor:pointer;font-family:'Rajdhani',sans-serif;
+    font-size:14px;font-weight:600;letter-spacing:.5px;transition:all .2s;
+}
+.auto-btn.enabled{background:var(--accent);border-color:var(--accent);color:white;}
+.auto-btn:hover{opacity:.85;}
+
+.panel-stat{font-size:15px;color:#374151;font-weight:500;}
+.panel-stat span{font-weight:700;}
+.warn-text{color:var(--warn);}
+.danger-text{color:var(--danger);}
+
+/* ── MAP ── */
+.map-wrap{max-width:1060px;margin:0 auto 30px;padding:0 10px;}
+.map{
+    position:relative;width:100%;height:620px;
+    background:#f8fafc;border:2px solid var(--border);border-radius:14px;overflow:hidden;
+}
+
+/* ── ROOMS ── */
+.room{
+    position:absolute;border:2px solid #94a3b8;border-radius:10px;
+    padding:12px 12px 10px;background:white;font-size:13px;font-weight:600;color:var(--dark);
+}
+.room-title{
+    display:block;margin-bottom:8px;font-family:'Rajdhani',sans-serif;
+    font-size:15px;font-weight:700;letter-spacing:.5px;
+}
+.kitchen  {top:16px;  left:16px;  width:200px;height:170px;}
+.living   {top:16px;  left:228px; width:250px;height:170px;}
+.bedroom  {top:16px;  left:490px; width:220px;height:170px;}
+.hall     {top:16px;  left:722px; width:190px;height:170px;}
+.bathroom {top:206px; left:16px;  width:200px;height:170px;}
+.office   {top:206px; left:228px; width:250px;height:170px;}
+.wardrobe {top:206px; left:490px; width:220px;height:170px;}
+
+.generator{
+    top:400px;left:16px;width:210px;height:155px;
+    background:#fff7ed;border-color:#f59e0b;text-align:center;
+}
+.generator.overheat{background:#fff1f1;border-color:var(--danger);animation:pulse-red .6s ease-in-out infinite alternate;}
+@keyframes pulse-red{from{box-shadow:0 0 0 0 rgba(239,68,68,0);}to{box-shadow:0 0 0 6px rgba(239,68,68,.25);}}
+.generator .room-title{color:#b45309;}
+.generator.overheat .room-title{color:var(--danger);}
+
+/* ── DEVICES ── */
+.device{
+    display:inline-flex;flex-direction:column;align-items:center;gap:3px;
+    margin:4px 3px;padding:8px 10px;border-radius:8px;background:#e2e8f0;
+    cursor:pointer;transition:background .15s,transform .1s;
+    font-size:11px;font-weight:600;color:#374151;min-width:56px;user-select:none;
+}
+.device:hover{transform:scale(1.05);}
+.device .d-icon{font-size:22px;line-height:1;}
+.device.active{background:var(--on);color:white;}
+.device.disabled-dev{opacity:.4;pointer-events:none;}
+
+/* ── WIRES ── */
+.wires{position:absolute;width:100%;height:100%;pointer-events:none;top:0;left:0;}
+.wires path{stroke:var(--dark);stroke-width:2.5;fill:none;stroke-dasharray:8 5;animation:flow 1.2s linear infinite;opacity:.45;}
+.wires path.active-wire{stroke:var(--on);opacity:.9;}
+.wires path.overload-wire{stroke:var(--danger);opacity:.9;}
+@keyframes flow{to{stroke-dashoffset:-26;}}
+
+/* ── TEMP BAR ── */
+.gen-temp-bar{width:85%;height:8px;background:#e2e8f0;border-radius:4px;margin:5px auto 0;overflow:hidden;}
+.gen-temp-fill{height:100%;border-radius:4px;transition:width .8s,background .8s;}
+
+/* ── MODAL ── */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;justify-content:center;align-items:center;z-index:999;}
+.modal.active{display:flex;}
+.modal-content{
+    background:white;padding:32px 44px;border-radius:16px;text-align:center;
+    box-shadow:0 20px 60px rgba(0,0,0,.3);font-family:'Inter',sans-serif;max-width:400px;width:90%;
+}
+.modal-content h2{margin:0 0 8px;font-size:26px;color:var(--danger);}
+.modal-content .modal-sub{color:#555;margin:0 0 16px;font-size:14px;line-height:1.5;}
+
+/* countdown ring */
+.countdown-wrap{display:flex;flex-direction:column;align-items:center;margin:16px 0;}
+.countdown-ring{position:relative;width:80px;height:80px;}
+.countdown-ring svg{transform:rotate(-90deg);}
+.countdown-ring circle{fill:none;stroke-width:6;}
+.countdown-ring .bg-circle{stroke:#e2e8f0;}
+.countdown-ring .progress-circle{stroke:var(--danger);stroke-linecap:round;transition:stroke-dashoffset 1s linear,stroke .5s;}
+.countdown-num{
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    font-family:'Rajdhani',sans-serif;font-size:24px;font-weight:700;color:var(--dark);
+}
+.countdown-label{font-size:12px;color:#888;margin-top:4px;}
+
+.modal-actions{display:flex;gap:12px;justify-content:center;margin-top:16px;flex-wrap:wrap;}
+.modal-restart-btn{
+    padding:12px 24px;border:none;border-radius:8px;background:var(--dark);color:white;
+    cursor:pointer;font-size:15px;font-weight:600;transition:background .2s;font-family:'Inter',sans-serif;
+}
+.modal-restart-btn:disabled{background:#94a3b8;cursor:not-allowed;}
+.modal-restart-btn:not(:disabled):hover{background:#2d4463;}
+.modal-auto-toggle{
+    padding:12px 18px;border:2px solid var(--accent);border-radius:8px;background:transparent;
+    color:var(--accent);cursor:pointer;font-size:14px;font-weight:600;transition:all .2s;font-family:'Inter',sans-serif;
+}
+.modal-auto-toggle.enabled{background:var(--accent);color:white;}
+</style>
+</head>
+<body>
+
+<header class="hero">
+    <h1>⚡ Розробка системи керування генератором з АВР</h1>
+    <p style="margin:0;font-family:'Inter',sans-serif;font-size:clamp(0.75rem,1.8vw,1rem);color:rgba(255,255,255,0.55);letter-spacing:1px;font-weight:400;">виконав Гапонов Нікіта Олександрович</p>
+    <button class="hero-btn" onclick="document.getElementById('mainApp').scrollIntoView({behavior:'smooth'})">
+        Перейти до демонстрації ↓
+    </button>
+</header>
+
+<div id="mainApp">
+
+<div class="panel">
+    <button class="gen-btn" id="toggleGen">Генератор УВК/ВИКЛ</button>
+    <button class="auto-btn" id="autoBtn" title="Автозапуск після охолодження">⚙ Автозапуск: ВИКЛ</button>
+    <div class="panel-stat">Статус: <span id="genStatus">🔴 ВИМКНЕНО</span></div>
+    <div class="panel-stat">Температура: <span id="temp">25°C</span></div>
+    <div class="panel-stat">Навантаження: <span id="info">0W / 3000W</span></div>
+    <div class="panel-stat" id="warnMsg" style="display:none;"></div>
+</div>
+
+<div class="map-wrap">
+<div class="map">
+    <svg class="wires" id="wiresLayer"></svg>
+
+    <div class="room kitchen">
+        <span class="room-title">🍳 Кухня</span>
+        <div class="device" data-device="fridge"><span class="d-icon">🧊</span>Холодильник</div>
+        <div class="device" data-device="oven"><span class="d-icon">🔥</span>Плита</div>
+        <div class="device" data-device="light_kitchen"><span class="d-icon">💡</span>Світло</div>
+    </div>
+    <div class="room living">
+        <span class="room-title">🛋 Вітальня</span>
+        <div class="device" data-device="tv"><span class="d-icon">📺</span>Телевізор</div>
+        <div class="device" data-device="ac"><span class="d-icon">❄️</span>Кондиціонер</div>
+        <div class="device" data-device="light_living"><span class="d-icon">💡</span>Світло</div>
+    </div>
+    <div class="room bedroom">
+        <span class="room-title">🛏 Спальня</span>
+        <div class="device" data-device="lamp"><span class="d-icon">💡</span>Світло</div>
+    </div>
+    <div class="room hall">
+        <span class="room-title">🚪 Коридор</span>
+        <div class="device" data-device="light"><span class="d-icon">💡</span>Світло</div>
+    </div>
+    <div class="room bathroom">
+        <span class="room-title">🛁 Ванна</span>
+        <div class="device" data-device="boiler"><span class="d-icon">🚿</span>Бойлер</div>
+        <div class="device" data-device="light_bath"><span class="d-icon">💡</span>Світло</div>
+    </div>
+    <div class="room office">
+        <span class="room-title">💻 Кабінет</span>
+        <div class="device" data-device="pc"><span class="d-icon">🖥</span>Комп'ютер</div>
+        <div class="device" data-device="light_office"><span class="d-icon">💡</span>Світло</div>
+    </div>
+    <div class="room wardrobe">
+        <span class="room-title">👕 Гардероб</span>
+        <div class="device" data-device="iron"><span class="d-icon">👕</span>Праска</div>
+        <div class="device" data-device="light_wardrobe"><span class="d-icon">💡</span>Світло</div>
+    </div>
+
+    <div class="room generator" id="genRoom">
+        <span class="room-title">⚡ Генератор</span>
+        <div id="genTempText" style="font-size:14px;color:#92400e;font-weight:700;">25°C</div>
+        <div class="gen-temp-bar"><div class="gen-temp-fill" id="genTempFill" style="width:5%;"></div></div>
+        <div id="genSubLabel" style="font-size:11px;color:#b45309;margin-top:5px;">АВР активний</div>
+    </div>
+</div>
+</div>
+</div>
+
+<!-- OVERHEAT MODAL -->
+<div class="modal" id="modal">
+    <div class="modal-content">
+        <h2>🔥 ПЕРЕГРІВ!</h2>
+        <p class="modal-sub">
+            Генератор перегрівся через перевищення навантаження (3000 Вт).<br>
+            Усі прилади відключені. Зачекайте охолодження.
+        </p>
+
+        <div class="countdown-wrap">
+            <div class="countdown-ring">
+                <svg width="80" height="80" viewBox="0 0 80 80">
+                    <circle class="bg-circle" cx="40" cy="40" r="34"/>
+                    <circle class="progress-circle" id="countRing" cx="40" cy="40" r="34"
+                        stroke-dasharray="213.6" stroke-dashoffset="0"/>
+                </svg>
+                <div class="countdown-num" id="countNum">30</div>
+            </div>
+            <div class="countdown-label">секунд до готовності</div>
+        </div>
+
+        <div class="modal-actions">
+            <button class="modal-restart-btn" id="restartBtn" onclick="manualRestart()" disabled>
+                🔄 Запустити генератор
+            </button>
+            <button class="modal-auto-toggle" id="modalAutoBtn" onclick="toggleAutoModal()">
+                ⚙ Автозапуск: ВИКЛ
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+
+
+const TRIP_TEMP   = 110;  
+const AMBIENT     = 25;   
+const COOLDOWN_S  = 30;  
+const LIMIT_W     = 3000; 
+
+const state = {
+    genOn: false,
+    trip: false,
+    cooling: false,
+    coolLeft: 0,
+    autoRestart: false,
+    temperature: AMBIENT,
+    limit: LIMIT_W,
+    devices: {lamp:false,iron:false,fridge:false,oven:false,tv:false,ac:false,boiler:false,light:false,pc:false,
+              light_kitchen:false,light_living:false,light_bath:false,light_office:false,light_wardrobe:false},
+    power:   {lamp:100, iron:1200,fridge:800, oven:1500,tv:300, ac:1000,boiler:1200,light:60, pc:500,
+              light_kitchen:60,light_living:60,light_bath:40,light_office:60,light_wardrobe:40}
+};
+
+const CIRC = 2 * Math.PI * 34;
+
+const $ = id => document.getElementById(id);
+
+function totalLoad(){
+    return Object.keys(state.devices).reduce((s,k)=>s+(state.devices[k]?state.power[k]:0),0);
+}
+
+
+function heatRate(load){
+    if(!state.genOn) return -0.8; 
+    const pct = load / state.limit;
+    if(load <= 0)        return -1.0;  
+    if(pct <= 0.30)      return 0.25;  
+    if(pct <= 0.60)      return 0.50; 
+    if(pct <= 0.90)      return 0.90;  
+    if(pct <= 1.00)      return 1.80; 
+    
+    const excess = load - state.limit;
+    return 3.5 + excess * 0.003;
+}
+
+
+function tick(){
+    const load = totalLoad();
+
+    
+    const dT = heatRate(load);
+    state.temperature += dT;
+    state.temperature = Math.max(AMBIENT, state.temperature);
+
+    
+    if(state.genOn && !state.trip && state.temperature >= TRIP_TEMP){
+        triggerOverheat();
+        return;
+    }
+
+    
+    if(state.cooling){
+        state.coolLeft = Math.max(0, state.coolLeft - 1);
+        if(state.coolLeft === 0){
+            state.cooling = false;
+            
+            $("restartBtn").disabled = false;
+            $("restartBtn").textContent = "🔄 Запустити генератор";
+            if(state.autoRestart){
+                
+                doRestart();
+            }
+        }
+    }
+}
+
+function triggerOverheat(){
+    state.trip    = true;
+    state.genOn   = false;
+    state.cooling = true;
+    state.coolLeft= COOLDOWN_S;
+    
+    Object.keys(state.devices).forEach(k => state.devices[k] = false);
+    
+    $("modal").classList.add("active");
+    $("restartBtn").disabled = true;
+}
+
+
+function manualRestart(){
+    if(state.coolLeft > 0) return;
+    doRestart();
+}
+
+function doRestart(){
+    state.trip    = false;
+    state.cooling = false;
+    state.genOn   = false; 
+    if(state.autoRestart) state.genOn = true;
+    $("modal").classList.remove("active");
+    render();
+}
+
+
+function toggleAutoModal(){
+    state.autoRestart = !state.autoRestart;
+    syncAutoUI();
+}
+function toggleAuto(){
+    state.autoRestart = !state.autoRestart;
+    syncAutoUI();
+}
+function syncAutoUI(){
+    const on = state.autoRestart;
+    $("autoBtn").textContent  = `⚙ Автозапуск: ${on?"УВК":"ВИКЛ"}`;
+    $("autoBtn").classList.toggle("enabled", on);
+    $("modalAutoBtn").textContent = `⚙ Автозапуск: ${on?"УВК":"ВИКЛ"}`;
+    $("modalAutoBtn").classList.toggle("enabled", on);
+}
+
+$("toggleGen").onclick = () => {
+    if(state.trip || state.cooling) return;
+    state.genOn = !state.genOn;
+    render();
+};
+$("autoBtn").onclick = toggleAuto;
+
+document.querySelectorAll(".device").forEach(el=>{
+    el.onclick = () => {
+        state.devices[el.dataset.device] = !state.devices[el.dataset.device];
+        render();
+    };
+});
+
+// ── Render ───────────────────────────────────────────────
+function render(){
+    const load = totalLoad();
+    const pct  = load / state.limit;
+
+
+    let statusText;
+    if(state.cooling)     statusText = "🟡 ОХОЛОДЖЕННЯ";
+    else if(state.trip)   statusText = "🔴 ПЕРЕГРІВ";
+    else if(state.genOn)  statusText = "🟢 УВІМКНЕНО";
+    else                  statusText = "🔴 ВИМКНЕНО";
+    $("genStatus").innerText = statusText;
+
+ 
+    const t = state.temperature;
+    let tColor = "#22c55e";
+    if(t > 85)  tColor = "#ef4444";
+    else if(t > 70) tColor = "#f59e0b";
+    $("temp").innerHTML = `<span style="color:${tColor};font-weight:700;">${Math.round(t)}°C</span>`;
+
+
+    let lColor = "#22c55e";
+    if(pct > 1)    lColor = "#ef4444";
+    else if(pct > .85) lColor = "#f59e0b";
+    $("info").innerHTML = `<span style="color:${lColor};font-weight:700;">${load}W / ${state.limit}W</span>`;
+
+  
+    const warnEl = $("warnMsg");
+    if(state.genOn && pct > 1){
+        warnEl.innerHTML = `⚠️ <span class="danger-text">ПЕРЕВАНТАЖЕННЯ! Швидкий перегрів!</span>`;
+        warnEl.style.display = "block";
+    } else if(state.genOn && pct > .85){
+        warnEl.innerHTML = `⚠️ <span class="warn-text">Навантаження близьке до межі</span>`;
+        warnEl.style.display = "block";
+    } else {
+        warnEl.style.display = "none";
+    }
+    const canStart = !state.trip && !state.cooling;
+    $("toggleGen").disabled = !canStart;
+
+
+    const tempPct = Math.min(100, ((t - AMBIENT) / (TRIP_TEMP - AMBIENT)) * 100);
+    const fill = $("genTempFill");
+    fill.style.width = tempPct + "%";
+    fill.style.background = t > 85 ? "#ef4444" : t > 70 ? "#f59e0b" : "#22c55e";
+    $("genTempText").innerText = `${Math.round(t)}°C`;
+    $("genTempText").style.color = t > 85 ? "#dc2626" : t > 70 ? "#b45309" : "#166534";
+
+ 
+    const genRoom = $("genRoom");
+    genRoom.classList.toggle("overheat", state.trip || state.cooling);
+    const subLabel = $("genSubLabel");
+    if(state.cooling){
+        subLabel.style.color = "#dc2626";
+        subLabel.textContent = `Охолодження... ${state.coolLeft}с`;
+    } else if(state.trip){
+        subLabel.style.color = "#dc2626";
+        subLabel.textContent = "ПЕРЕГРІВ";
+    } else if(state.genOn){
+        subLabel.style.color = "#166534";
+        subLabel.textContent = "АВР активний ✓";
+    } else {
+        subLabel.style.color = "#b45309";
+        subLabel.textContent = "АВР активний";
+    }
+
+    if(state.cooling){
+        const left = state.coolLeft;
+        $("countNum").textContent = left;
+       
+        const offset = CIRC * (1 - left / COOLDOWN_S);
+        $("countRing").style.strokeDashoffset = offset;
+      
+        const ringCol = left > 20 ? "#ef4444" : left > 10 ? "#f59e0b" : "#22c55e";
+        $("countRing").style.stroke = ringCol;
+    }
+
+
+    document.querySelectorAll(".device").forEach(el=>{
+        const dev = el.dataset.device;
+        el.classList.toggle("active", state.devices[dev]);
+        el.classList.toggle("disabled-dev", !state.genOn && !state.devices[dev]);
+    });
+
+    draw();
+}
+
+
+function draw(){
+    const svg = $("wiresLayer");
+    svg.innerHTML = "";
+    const mapEl = document.querySelector(".map");
+    const mapRect = mapEl.getBoundingClientRect();
+    const genEl = document.querySelector(".generator");
+    const genRect = genEl.getBoundingClientRect();
+
+    const load = totalLoad();
+    const overloaded = load > state.limit;
+
+
+    const fx = genRect.right  - mapRect.left;
+    const fy = genRect.top + genRect.height / 2 - mapRect.top;
+    const busX = fx + 28;
+
+    document.querySelectorAll(".room:not(.generator)").forEach(room=>{
+        const r = room.getBoundingClientRect();
+        const tx = r.left  - mapRect.left;
+        const ty = r.top + r.height / 2 - mapRect.top;
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg","path");
+        path.setAttribute("d", `M ${fx} ${fy} L ${busX} ${fy} L ${busX} ${ty} L ${tx} ${ty}`);
+
+        const roomDevices = [...room.querySelectorAll(".device")].map(d=>d.dataset.device);
+        const hasActive   = roomDevices.some(d=>state.devices[d]);
+
+        if(state.genOn && hasActive){
+            path.classList.add(overloaded ? "overload-wire" : "active-wire");
+        }
+        svg.appendChild(path);
+    });
+}
+
+function reset(){ /* legacy — kept for safety */ doRestart(); }
+
+setInterval(()=>{ tick(); render(); }, 1000);
+render();
+window.addEventListener("resize", render);
+</script>
+</body>
+</html>
